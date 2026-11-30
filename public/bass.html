@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Basszus – Am7</title>
+<title>Basszus akkordok</title>
 <style>
   :root {
     --bg: #14110f; --text: #f1ebe4; --muted: #a99d91;
@@ -55,23 +55,44 @@
 <body>
 <main>
   <div>
-    <h1>A moll szeptim (Am7) – 4 húros basszus</h1>
-    <p>Hangok: A (alaphang) · C (kis terc) · E (kvint) · G (kis szeptim). Kattints bármelyik hangra a fogólapon, hogy meghalld.</p>
+    <h1 id="title"></h1>
+    <p id="desc"></p>
+  </div>
+  <div class="buttons" aria-label="Akkord">
+    <button class="btn chord-btn" data-chord="Am7">Am7</button>
+    <button class="btn chord-btn" data-chord="G">G dúr</button>
   </div>
   <div class="legend">
-    <span><span class="dot root">A</span>alaphang</span>
-    <span><span class="dot tone">C</span>akkordhang</span>
+    <span><span class="dot root" id="legend-root"></span>alaphang</span>
+    <span><span class="dot tone" id="legend-tone"></span>akkordhang</span>
     <label><input type="checkbox" id="all" /> minden hang mutatása</label>
   </div>
   <div class="scroll"><div class="neck" id="neck"></div></div>
   <div class="buttons">
-    <button class="btn primary" id="arp">Am7 arpeggio lejátszása</button>
-    <button class="btn" id="arp2">Arpeggio a 5. bundnál</button>
+    <button class="btn primary" id="arp"></button>
+    <button class="btn" id="arp2"></button>
   </div>
 </main>
 <script>
   const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'H']
-  const CHORD = { 9: 'root', 0: 'tone', 4: 'tone', 7: 'tone' } // A, C, E, G
+  // Pitch classes (C = 0) and arpeggio positions as [row, fret]; row 0 = G string, row 3 = E string.
+  const CHORDS = {
+    Am7: {
+      title: 'A moll szeptim (Am7)',
+      desc: 'Hangok: A (alaphang) · C (kis terc) · E (kvint) · G (kis szeptim).',
+      tones: { 9: 'root', 0: 'tone', 4: 'tone', 7: 'tone' },
+      arp: [[2, 0], [2, 3], [1, 2], [0, 0], [0, 2]], // A, C, E, G, A
+      arp2: { label: 'Arpeggio az 5. bundnál', pos: [[3, 5], [3, 8], [2, 7], [1, 5], [1, 7]] },
+    },
+    G: {
+      title: 'G dúr (G)',
+      desc: 'Hangok: G (alaphang) · H (nagy terc) · D (kvint).',
+      tones: { 7: 'root', 11: 'tone', 2: 'tone' },
+      arp: [[3, 3], [2, 2], [1, 0], [0, 0], [0, 4]], // G, H, D, G, H
+      arp2: { label: 'Arpeggio a 10. bundnál', pos: [[2, 10], [1, 9], [1, 12], [0, 12]] }, // G, H, D, G
+    },
+  }
+  let chord = CHORDS.Am7
   // Standard tuning, top row = highest string (G), as seen when looking down at the neck.
   const STRINGS = [{ name: 'G', midi: 43 }, { name: 'D', midi: 38 }, { name: 'A', midi: 33 }, { name: 'E', midi: 28 }]
   const FRETS = 12
@@ -92,26 +113,44 @@
     for (let f = 0; f <= FRETS; f++) {
       const midi = s.midi + f
       const pc = midi % 12
-      const role = CHORD[pc]
       const btn = document.createElement('button')
       btn.className = 'cell'
       btn.style.gridRow = row + 1
       btn.style.gridColumn = f + 1
       btn.setAttribute('aria-label', `${s.name} húr, ${f}. bund: ${NAMES[pc]}`)
       const note = document.createElement('span')
-      note.className = 'note ' + (role || 'ghost')
       note.textContent = NAMES[pc]
-      if (f === 0 && !role) note.classList.add('open-label')
       btn.append(note)
       btn.addEventListener('click', () => play(midi, note))
       neck.append(btn)
-      cells.set(`${row}:${f}`, { midi, note })
+      cells.set(`${row}:${f}`, { midi, note, pc })
     }
   })
 
-  document.getElementById('all').addEventListener('change', (e) => {
-    document.querySelectorAll('.note.ghost').forEach((n) => { n.style.opacity = e.target.checked ? '.7' : '' })
-  })
+  const showAll = document.getElementById('all')
+  function render() {
+    for (const { note, pc } of cells.values()) {
+      const role = chord.tones[pc]
+      note.className = 'note ' + (role || 'ghost')
+      note.style.opacity = !role && showAll.checked ? '.7' : ''
+    }
+    const name = (role) => Object.keys(chord.tones).filter((pc) => chord.tones[pc] === role).map((pc) => NAMES[pc])
+    document.getElementById('title').textContent = chord.title + ' – 4 húros basszus'
+    document.getElementById('desc').textContent = chord.desc + ' Kattints bármelyik hangra a fogólapon, hogy meghalld.'
+    document.getElementById('legend-root').textContent = name('root')[0]
+    document.getElementById('legend-tone').textContent = name('tone')[0]
+    document.getElementById('arp').textContent = chord.title.split(' (')[0] + ' arpeggio lejátszása'
+    document.getElementById('arp2').textContent = chord.arp2.label
+    document.querySelectorAll('.chord-btn').forEach((b) => {
+      const on = CHORDS[b.dataset.chord] === chord
+      b.classList.toggle('primary', on)
+      b.setAttribute('aria-pressed', on)
+    })
+  }
+  showAll.addEventListener('change', render)
+  document.querySelectorAll('.chord-btn').forEach((b) =>
+    b.addEventListener('click', () => { chord = CHORDS[b.dataset.chord]; render() }))
+  render()
 
   let ctx
   function play(midi, noteEl, when = 0) {
@@ -138,10 +177,8 @@
   const arp = (positions) => positions.forEach(([row, f], i) => {
     const c = cells.get(`${row}:${f}`); play(c.midi, c.note, i * 0.35)
   })
-  // Open position: A (A string open), C (A3), E (D2), G (D5 / G open), A (G2)
-  document.getElementById('arp').addEventListener('click', () => arp([[2, 0], [2, 3], [1, 2], [0, 0], [0, 2]]))
-  // Fifth-fret shape: A (E5), C (E8), E (A7), G (D5), A (D7)
-  document.getElementById('arp2').addEventListener('click', () => arp([[3, 5], [3, 8], [2, 7], [1, 5], [1, 7]]))
+  document.getElementById('arp').addEventListener('click', () => arp(chord.arp))
+  document.getElementById('arp2').addEventListener('click', () => arp(chord.arp2.pos))
 </script>
 </body>
 </html>
